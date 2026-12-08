@@ -74,6 +74,11 @@ post({rpc:'ver'}).then(function(r){if(r&&r.ok&&r.build)$('ver').textContent='v'+
 /* Återuppta: byte av meny (?t=&meny=) eller pågående session i den här fliken. */
 (function(){
   var q=new URLSearchParams(location.search),t=q.get('t'),m=q.get('meny');
+  var cl=(location.hash||'').match(/^#claude=([A-Za-z0-9]{40,80})$/);  /* Claude-länk (läsläge): hemligheten tas bort ur adressen direkt */
+  if(cl){try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+    $('card').style.visibility='hidden';
+    login({claude:cl[1]}).then(function(r){if(r!==true){$('card').style.visibility='visible';$('msg').textContent='Claude-länken är ogiltig eller har gått ut.';}}).catch(function(){$('card').style.visibility='visible';});
+    return;}
   if(!(t&&m)){try{var s=JSON.parse(sessionStorage.getItem('kal')||'null');if(s&&s.t&&s.m){t=s.t;m=s.m;}}catch(e){}}
   if(t&&m){$('card').style.visibility='hidden';
     login({t:t,meny:m}).then(function(r){if(r!==true){try{sessionStorage.removeItem('kal');}catch(e){}$('card').style.visibility='visible';}})
