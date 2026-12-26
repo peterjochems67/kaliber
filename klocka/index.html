@@ -9,7 +9,7 @@
 <style>html,body{margin:0;height:100%;background:#10141c}iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0}
 #fel{font:16px system-ui,sans-serif;color:#eef1f6;padding:24px;display:none}</style></head><body>
 <!-- Kaliber Stämpelklocka: visar Kalibers sida i en ram så att den går att spara som ikon på hemskärmen (Peter 2026-12-26).
-     Nyckeln i adressen (efter #) skickas aldrig till den här webbplatsen, bara vidare till Kaliber. -->
+     Enhetens nyckel ligger i den här enhetens lagring, inte i adressen. Den skickas aldrig till den här webbplatsen, bara vidare till Kaliber. -->
 <div id="fel">Sidan gick inte att öppna. Kontrollera nätet och försök igen.</div>
 <iframe id="app" title="Kaliber Stämpelklocka" allow="clipboard-write"></iframe>
 <script>
@@ -17,7 +17,14 @@
   var APP="https://script.google.com/macros/s/AKfycbxOLDUvevFTBSp_XJX-pD_5_sFVWn-bL86J6GfBhLvXrKmhKwmXhU9LxzLLK0jo_qib5A/exec",P="k",LS="kaliber_stampla_"+P,v="";
   try{var h=new URLSearchParams((location.hash||"").replace(/^#/,"")),q=new URLSearchParams(location.search||"");v=h.get(P)||q.get(P)||"";}catch(e){}
   try{if(v)localStorage.setItem(LS,v);else v=localStorage.getItem(LS)||"";}catch(e){}
+  try{var en=localStorage.getItem(LS+"_enhet")||"";if(en)v=en;}catch(e){}   /* enhetens egen nyckel går före en gammal nyckel i adressen */
   var u=APP+"?page=stampla"+(v?"&"+P+"="+encodeURIComponent(v):"");
+  /* Aktivering med kod (Peter 2026-12-26): Kalibers sida skickar enhetens nyckel hit när koden godkänts. Den sparas bara i den här enhetens lagring. */
+  window.addEventListener("message",function(e){
+    if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin||""))return;
+    var k=e.data&&e.data.kaliberKlocka;
+    if(typeof k==="string"&&/^[0-9a-f]{40}$/.test(k)){try{localStorage.setItem(LS+"_enhet",k)}catch(x){}}
+  });
   var f=document.getElementById("app");f.onerror=function(){document.getElementById("fel").style.display="block"};f.src=u;
 })();
 </script></body></html>
