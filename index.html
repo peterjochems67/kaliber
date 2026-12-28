@@ -38,8 +38,11 @@ function show(html){
   html=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,function(m){return m+inj;}):inj+html;
   document.open();document.write(html);document.close();
 }
+/* Godkända enheter: webbläsaren får ett slumpat id som följer med inloggningen. Servern sparar bara en hash av det. */
+function devId(){try{var d=localStorage.getItem('kaldev');if(!/^[a-f0-9]{32}$/.test(d||'')){var a=new Uint8Array(16);crypto.getRandomValues(a);d=Array.prototype.map.call(a,function(b){return('0'+b.toString(16)).slice(-2);}).join('');localStorage.setItem('kaldev',d);}return d;}catch(e){return '';}}
+function devNamn(){var u=navigator.userAgent||'',t=(navigator.maxTouchPoints||0)>1;var e=/iPhone/.test(u)?'iPhone':(/iPad/.test(u)||(/Macintosh/.test(u)&&t))?'iPad':/Android/.test(u)?'Android':/Macintosh/.test(u)?'Mac':/Windows/.test(u)?'Windows':/Linux/.test(u)?'Linux':'Enhet';return e+((window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone?' app':'');}
 function login(o){
-  o.rpc='login';o.base=BASE;
+  o.rpc='login';o.base=BASE;if(o.user){o.dev=devId();o.devl=devNamn();}
   return post(o).then(function(r){
     if(r&&r.ok&&r.html){try{if(r.token&&r.menu)sessionStorage.setItem('kal',JSON.stringify({t:r.token,m:r.menu}));}catch(e){}
       try{if(o.user&&o.start)localStorage.setItem('kalstart_'+o.user.trim().toLowerCase(),o.start);}catch(e){}
@@ -62,6 +65,35 @@ function pick(u,p,r){
     login({user:u,pw:p,start:bt.getAttribute('data-k')}).then(function(r2){if(r2===true)return;box.remove();$('f').style.display='';$('fl').style.display='';fail('Något gick fel, försök igen.');}).catch(function(){box.remove();$('f').style.display='';$('fl').style.display='';fail('Kunde inte nå Kaliber. Kontrollera nätverket och försök igen.');});
   };});
 }
+/* Enheten är inte godkänd: aktiveringskod eller begäran till chefen. Lösenordet finns bara kvar i sidans minne så länge rutan visas. */
+function enhet(u,p,r){
+  var old=$('enh');if(old)old.remove();
+  $('f').style.display='none';$('fl').style.display='none';$('forgot').style.display='none';$('msg').textContent='';
+  var K='display:block;width:100%;margin-top:8px;padding:11px 14px;font-size:15px;font-weight:700;border:0;border-radius:8px;color:#fff;cursor:pointer;font-family:inherit;background:';
+  var box=document.createElement('div');box.id='enh';box.style.cssText='text-align:left';
+  box.innerHTML='<div style="font-size:16px;font-weight:700;margin:6px 0 6px">Den här enheten är inte godkänd för Kaliber.</div><div style="font-size:14px;margin:0 0 10px">Skriv aktiveringskoden du fått av din chef, eller be om godkännande.</div>'+
+    '<input id="enhK" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Aktiveringskod" aria-label="Aktiveringskod" style="display:block;width:100%;box-sizing:border-box;padding:11px 12px;font-size:17px;letter-spacing:.08em;border:1px solid #E8E6E0;border-radius:8px;font-family:inherit">'+
+    '<button type="button" id="enhA" style="'+K+'#1d8a4a">Aktivera</button><button type="button" id="enhB" style="'+K+'#2f5fae">Be om godkännande</button><button type="button" id="enhT" style="'+K+'#55607a">Tillbaka</button>'+
+    '<div id="enhM" style="font-size:14px;font-weight:600;margin-top:10px;min-height:20px"></div><div style="font-size:12px;color:#6b7280;margin-top:6px">Inga siffror eller flikar visas förrän enheten är godkänd.</div>';
+  $('f').parentNode.insertBefore(box,$('f'));$('card').style.visibility='visible';
+  var vantar=function(t){$('enhB').disabled=true;$('enhB').style.opacity='.5';$('enhB').textContent='Begäran är skickad';$('enhM').textContent=t||'Begäran är skickad. Logga in igen när din chef har godkänt enheten.';};
+  if(r&&r.vantar)vantar(r.error);
+  var tillbaka=function(){box.remove();$('f').style.display='';$('fl').style.display='';$('b').disabled=false;$('b').textContent='Logga in';};
+  var kor=function(extra,knapp,text){
+    var o={user:u,pw:p,choose:true},k;for(k in extra)o[k]=extra[k];
+    knapp.disabled=true;var gammal=knapp.textContent;knapp.textContent=text;$('enhM').textContent='';
+    login(o).then(function(r2){
+      if(r2===true)return;
+      if(r2&&r2.ok&&r2.choose){box.remove();pick(u,p,r2);return;}
+      knapp.disabled=false;knapp.textContent=gammal;
+      if(r2&&r2.enhet){if(r2.vantar)vantar(r2.error);else $('enhM').textContent=extra.kod?(r2.error||'Koden stämmer inte.'):(r2.error||'');return;}
+      $('enhM').textContent=r2&&r2.locked?'För många försök. Vänta en stund och försök igen.':(r2&&r2.error?r2.error:'Fel namn eller lösenord.');
+    }).catch(function(){knapp.disabled=false;knapp.textContent=gammal;$('enhM').textContent='Kunde inte nå Kaliber. Kontrollera nätverket och försök igen.';});
+  };
+  $('enhA').onclick=function(){var k=$('enhK').value.trim();if(!k){$('enhM').textContent='Skriv koden först.';return;}kor({kod:k},this,'Aktiverar…');};
+  $('enhB').onclick=function(){kor({begar:1},this,'Skickar…');};
+  $('enhT').onclick=tillbaka;
+}
 function fail(msg){$('b').disabled=false;$('b').textContent='Logga in';$('msg').textContent=msg;$('card').style.visibility='visible';}
 $('pwEye').onclick=function(){var i=$('p'),sh=i.type==='password';i.type=sh?'text':'password';this.style.opacity=sh?'.55':'1';this.title=sh?'Dölj lösenordet':'Visa lösenordet';};
 $('f').addEventListener('submit',function(e){
@@ -70,6 +102,7 @@ $('f').addEventListener('submit',function(e){
   login({user:u,pw:p,choose:true}).then(function(r){
     if(r===true)return;
     if(r&&r.ok&&r.choose){pick(u,p,r);return;}
+    if(r&&r.enhet){enhet(u,p,r);return;}
     fail(r&&r.locked?'För många försök. Vänta en stund och försök igen.':(r&&r.error?r.error:'Fel namn eller lösenord.'));
   }).catch(function(){fail('Kunde inte nå Kaliber. Kontrollera nätverket och försök igen.');});
 });
