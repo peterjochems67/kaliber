@@ -76,7 +76,8 @@ function enhet(u,p,r){
     '<button type="button" id="enhA" style="'+K+'#1d8a4a">Aktivera</button><button type="button" id="enhB" style="'+K+'#2f5fae">Be om godkännande</button><button type="button" id="enhT" style="'+K+'#55607a">Tillbaka</button>'+
     '<div id="enhM" style="font-size:14px;font-weight:600;margin-top:10px;min-height:20px"></div><div style="font-size:12px;color:#6b7280;margin-top:6px">Inga siffror eller flikar visas förrän enheten är godkänd.</div>';
   $('f').parentNode.insertBefore(box,$('f'));$('card').style.visibility='visible';
-  var vantar=function(t){$('enhB').disabled=true;$('enhB').style.opacity='.5';$('enhB').textContent='Begäran är skickad';$('enhM').textContent=t||'Begäran är skickad. Logga in igen när din chef har godkänt enheten.';};
+  var vantar=function(t){$('enhB').disabled=true;$('enhB').style.opacity='.5';$('enhB').textContent='Förfrågan skickad';$('enhM').textContent=t||'Förfrågan är skickad. Logga in igen när din chef har godkänt enheten.';};
+  var skickad=function(){$('enhB').disabled=true;$('enhB').style.opacity='.5';$('enhB').textContent='Förfrågan skickad';};   /* koden är mejlad: knappen visar att förfrågan gått iväg, texten under säger vart */
   if(r&&r.vantar)vantar(r.error);
   var tillbaka=function(){box.remove();$('f').style.display='';$('fl').style.display='';$('b').disabled=false;$('b').textContent='Logga in';};
   var kor=function(extra,knapp,text){
@@ -86,7 +87,7 @@ function enhet(u,p,r){
       if(r2===true)return;
       if(r2&&r2.ok&&r2.choose){box.remove();pick(u,p,r2);return;}
       knapp.disabled=false;knapp.textContent=gammal;
-      if(r2&&r2.enhet){if(r2.vantar)vantar(r2.error);else $('enhM').textContent=extra.kod?(r2.error||'Koden stämmer inte.'):(r2.error||'');return;}
+      if(r2&&r2.enhet){if(r2.vantar)vantar(r2.error);else{$('enhM').textContent=extra.kod?(r2.error||'Koden stämmer inte.'):(r2.error||'');if(extra.begar&&/mejla/i.test(r2.error||''))skickad();}return;}
       $('enhM').textContent=r2&&r2.locked?'För många försök. Vänta en stund och försök igen.':(r2&&r2.error?r2.error:'Fel namn eller lösenord.');
     }).catch(function(){knapp.disabled=false;knapp.textContent=gammal;$('enhM').textContent='Kunde inte nå Kaliber. Kontrollera nätverket och försök igen.';});
   };
