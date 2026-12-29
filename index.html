@@ -94,6 +94,44 @@ function enhet(u,p,r){
   $('enhB').onclick=function(){kor({begar:1},this,'Skickar…');};
   $('enhT').onclick=tillbaka;
 }
+/* Inbjudan via mejl (#inbjudan=…): personen väljer själv sitt lösenord. Hemligheten tas bort ur adressen direkt och finns bara i sidans minne. */
+function inbjudan(kod){
+  var gom=function(){$('f').style.display='none';$('fl').style.display='none';$('forgot').style.display='none';$('msg').textContent='';var s=document.querySelector('#card .sub');if(s)s.style.display='none';};
+  var fram=function(t){var x=$('inbj');if(x)x.remove();$('f').style.display='';$('fl').style.display='';var s=document.querySelector('#card .sub');if(s)s.style.display='';$('msg').textContent=t||'';$('card').style.visibility='visible';};
+  gom();$('card').style.visibility='hidden';
+  post({rpc:'inbjudan',base:BASE,kod:kod}).then(function(r){
+    if(!r||!r.ok){fram((r&&r.error)||'Inbjudan gäller inte längre. Be den som bjöd in dig om en ny.');return;}
+    var min=r.min||10,e=function(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');};
+    var inp='display:block;width:100%;box-sizing:border-box;margin-top:8px';
+    var box=document.createElement('div');box.id='inbj';box.style.cssText='text-align:left';
+    box.innerHTML='<div style="font-size:18px;font-weight:700;margin:6px 0 6px">Välkommen till Kaliber</div>'+
+      '<div style="font-size:14px;margin:0 0 10px">Du är inbjuden till <b>'+e((r.butiker||[]).join(', '))+'</b> ('+(r.typ==='vd'?'VD-meny':'butiksmeny')+').<br>Du loggar in med namnet <b>'+e(r.namn)+'</b>. Välj ett eget lösenord, minst '+min+' tecken.</div>'+
+      '<form id="inbF" autocomplete="on"><input type="text" name="username" autocomplete="username" value="'+e(r.namn)+'" readonly style="display:none">'+
+      '<input id="inbP1" type="password" name="new-password" autocomplete="new-password" placeholder="Nytt lösenord" style="'+inp+'">'+
+      '<input id="inbP2" type="password" autocomplete="new-password" placeholder="Samma lösenord en gång till" style="'+inp+'">'+
+      '<button type="submit" id="inbB" style="margin-top:10px">Spara och logga in</button></form>'+
+      '<div id="inbM" style="font-size:14px;font-weight:600;margin-top:10px;min-height:20px"></div><div style="font-size:12px;color:#6b7280;margin-top:6px">Den här enheten blir godkänd för Kaliber. Lösenordet sparas krypterat och ingen annan kan se det.</div>';
+    $('f').parentNode.insertBefore(box,$('f'));$('card').style.visibility='visible';
+    $('inbF').addEventListener('submit',function(ev){
+      ev.preventDefault();var p1=$('inbP1').value,p2=$('inbP2').value,b=$('inbB');
+      if(p1.length<min){$('inbM').textContent='Lösenordet ska ha minst '+min+' tecken.';return;}
+      if(p1!==p2){$('inbM').textContent='Lösenorden är inte lika. Skriv dem igen.';return;}
+      b.disabled=true;b.textContent='Sparar…';$('inbM').textContent='';
+      post({rpc:'inbjudan_spara',base:BASE,kod:kod,pw:p1,dev:devId(),devl:devNamn()}).then(function(r2){
+        if(!r2||!r2.ok){b.disabled=false;b.textContent='Spara och logga in';$('inbM').textContent=(r2&&r2.error)||'Något gick fel, försök igen.';return;}
+        b.textContent='Loggar in…';
+        return login({user:r2.namn,pw:p1,choose:true}).then(function(r3){
+          if(r3===true)return;
+          box.remove();
+          if(r3&&r3.ok&&r3.choose){pick(r2.namn,p1,r3);return;}
+          if(r3&&r3.enhet){enhet(r2.namn,p1,r3);return;}
+          fram('');$('u').value=r2.namn;$('ok').textContent='';$('msg').textContent='Lösenordet är sparat. Logga in med namnet '+r2.namn+' och ditt nya lösenord.';
+        });
+      }).catch(function(){b.disabled=false;b.textContent='Spara och logga in';$('inbM').textContent='Kunde inte nå Kaliber. Kontrollera nätverket och försök igen.';});
+    });
+    try{$('inbP1').focus();}catch(e2){}
+  }).catch(function(){fram('Kunde inte nå Kaliber. Kontrollera nätverket och öppna länken i mejlet igen.');});
+}
 function fail(msg){$('b').disabled=false;$('b').textContent='Logga in';$('msg').textContent=msg;$('card').style.visibility='visible';}
 $('pwEye').onclick=function(){var i=$('p'),sh=i.type==='password';i.type=sh?'text':'password';this.style.opacity=sh?'.55':'1';this.title=sh?'Dölj lösenordet':'Visa lösenordet';};
 $('f').addEventListener('submit',function(e){
@@ -115,6 +153,8 @@ post({rpc:'ver'}).then(function(r){if(r&&r.ok&&r.build)$('ver').textContent='v'+
 (function(){
   var q=new URLSearchParams(location.search),t=q.get('t'),m=q.get('meny');
   var cl=(location.hash||'').match(/^#claude=([A-Za-z0-9]{40,80})$/);  /* Claude-länk (läsläge): hemligheten tas bort ur adressen direkt */
+  var ib=(location.hash||'').match(/^#inbjudan=([a-f0-9]{48})$/);
+  if(ib){try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}try{sessionStorage.removeItem('kal');}catch(e){}inbjudan(ib[1]);return;}
   if(cl){try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
     $('card').style.visibility='hidden';
     login({claude:cl[1]}).then(function(r){if(r!==true){$('card').style.visibility='visible';$('msg').textContent='Claude-länken är ogiltig eller har gått ut.';}}).catch(function(){$('card').style.visibility='visible';});
