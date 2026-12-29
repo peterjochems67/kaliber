@@ -42,7 +42,7 @@ function show(html){
 function devId(){try{var d=localStorage.getItem('kaldev');if(!/^[a-f0-9]{32}$/.test(d||'')){var a=new Uint8Array(16);crypto.getRandomValues(a);d=Array.prototype.map.call(a,function(b){return('0'+b.toString(16)).slice(-2);}).join('');localStorage.setItem('kaldev',d);}return d;}catch(e){return '';}}
 function devNamn(){var u=navigator.userAgent||'',t=(navigator.maxTouchPoints||0)>1;var e=/iPhone/.test(u)?'iPhone':(/iPad/.test(u)||(/Macintosh/.test(u)&&t))?'iPad':/Android/.test(u)?'Android':/Macintosh/.test(u)?'Mac':/Windows/.test(u)?'Windows':/Linux/.test(u)?'Linux':'Enhet';return e+((window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone?' app':'');}
 function login(o){
-  o.rpc='login';o.base=BASE;if(o.user){o.dev=devId();o.devl=devNamn();}
+  o.rpc='login';o.base=BASE;if(o.user){o.dev=devId();o.devl=devNamn();}   /* o.devn = enhetens namn, när användaren har skrivit det i enhetsrutan */
   return post(o).then(function(r){
     if(r&&r.ok&&r.html){try{if(r.token&&r.menu)sessionStorage.setItem('kal',JSON.stringify({t:r.token,m:r.menu}));}catch(e){}
       try{if(o.user&&o.start)localStorage.setItem('kalstart_'+o.user.trim().toLowerCase(),o.start);}catch(e){}
@@ -71,7 +71,8 @@ function enhet(u,p,r){
   $('f').style.display='none';$('fl').style.display='none';$('forgot').style.display='none';$('msg').textContent='';
   var K='display:block;width:100%;margin-top:8px;padding:11px 14px;font-size:15px;font-weight:700;border:0;border-radius:8px;color:#fff;cursor:pointer;font-family:inherit;background:';
   var box=document.createElement('div');box.id='enh';box.style.cssText='text-align:left';
-  box.innerHTML='<div style="font-size:16px;font-weight:700;margin:6px 0 6px">Den här enheten är inte godkänd för Kaliber.</div><div style="font-size:14px;margin:0 0 10px">Skriv aktiveringskoden du fått av din chef, eller be om godkännande.</div>'+
+  box.innerHTML='<div style="font-size:16px;font-weight:700;margin:6px 0 6px">Den här enheten är inte godkänd för Kaliber.</div><div style="font-size:14px;margin:0 0 10px">Ge enheten ett namn. Skriv sedan aktiveringskoden du fått av din chef, eller be om godkännande.</div>'+
+    '<label for="enhN" style="display:block;font-size:13px;font-weight:700;margin:0 0 4px">Vad heter den här enheten?</label><input id="enhN" type="text" autocomplete="off" spellcheck="false" maxlength="30" placeholder="Till exempel Kassan eller Kontoret" style="display:block;width:100%;box-sizing:border-box;border:2px solid #C9A24B"><div style="font-size:12px;color:#6b7280;margin:4px 0 10px">Måste fyllas i, så att din chef ser vilken enhet det är.</div>'+
     '<input id="enhK" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Aktiveringskod" aria-label="Aktiveringskod" style="display:block;width:100%;box-sizing:border-box;padding:11px 12px;font-size:17px;letter-spacing:.08em;border:1px solid #E8E6E0;border-radius:8px;font-family:inherit">'+
     '<button type="button" id="enhA" style="'+K+'#1d8a4a">Aktivera</button><button type="button" id="enhB" style="'+K+'#2f5fae">Be om godkännande</button><button type="button" id="enhT" style="'+K+'#55607a">Tillbaka</button>'+
     '<div id="enhM" style="font-size:14px;font-weight:600;margin-top:10px;min-height:20px"></div><div style="font-size:12px;color:#6b7280;margin-top:6px">Inga siffror eller flikar visas förrän enheten är godkänd.</div>';
@@ -80,8 +81,10 @@ function enhet(u,p,r){
   var skickad=function(){$('enhB').disabled=true;$('enhB').style.opacity='.5';$('enhB').textContent='Förfrågan skickad';};   /* koden är mejlad: knappen visar att förfrågan gått iväg, texten under säger vart */
   if(r&&r.vantar)vantar(r.error);
   var tillbaka=function(){box.remove();$('f').style.display='';$('fl').style.display='';$('b').disabled=false;$('b').textContent='Logga in';};
+  var namn=function(){return ($('enhN').value||'').replace(/\s+/g,' ').trim();};
   var kor=function(extra,knapp,text){
-    var o={user:u,pw:p,choose:true},k;for(k in extra)o[k]=extra[k];
+    if(!namn()){$('enhM').textContent='Skriv vad enheten heter först.';try{$('enhN').focus();}catch(e){}return;}
+    var o={user:u,pw:p,choose:true,devn:namn()},k;for(k in extra)o[k]=extra[k];
     knapp.disabled=true;var gammal=knapp.textContent;knapp.textContent=text;$('enhM').textContent='';
     login(o).then(function(r2){
       if(r2===true)return;
@@ -91,7 +94,7 @@ function enhet(u,p,r){
       $('enhM').textContent=r2&&r2.locked?'För många försök. Vänta en stund och försök igen.':(r2&&r2.error?r2.error:'Fel namn eller lösenord.');
     }).catch(function(){knapp.disabled=false;knapp.textContent=gammal;$('enhM').textContent='Kunde inte nå Kaliber. Kontrollera nätverket och försök igen.';});
   };
-  $('enhA').onclick=function(){var k=$('enhK').value.trim();if(!k){$('enhM').textContent='Skriv koden först.';return;}kor({kod:k},this,'Aktiverar…');};
+  $('enhA').onclick=function(){var k=$('enhK').value.trim();if(!namn()){$('enhM').textContent='Skriv vad enheten heter först.';try{$('enhN').focus();}catch(e){}return;}if(!k){$('enhM').textContent='Skriv koden först.';return;}kor({kod:k},this,'Aktiverar…');};
   $('enhB').onclick=function(){kor({begar:1},this,'Skickar…');};
   $('enhT').onclick=tillbaka;
 }
@@ -108,17 +111,19 @@ function inbjudan(kod){
     box.innerHTML='<div style="font-size:18px;font-weight:700;margin:6px 0 6px">Välkommen till Kaliber</div>'+
       '<div style="font-size:14px;margin:0 0 10px">Du är inbjuden till <b>'+e((r.butiker||[]).join(', '))+'</b> ('+(r.typ==='vd'?'VD-meny':'butiksmeny')+').<br>Du loggar in med namnet <b>'+e(r.namn)+'</b>. Välj ett eget lösenord, minst '+min+' tecken.</div>'+
       '<form id="inbF" autocomplete="on"><input type="text" name="username" autocomplete="username" value="'+e(r.namn)+'" readonly style="display:none">'+
+      '<label for="inbN" style="display:block;font-size:13px;font-weight:700;margin:8px 0 0">Vad heter den här enheten?</label><input id="inbN" type="text" autocomplete="off" spellcheck="false" maxlength="30" placeholder="Till exempel Kassan eller Kontoret" style="'+inp+';margin-top:4px;border:2px solid #C9A24B"><div style="font-size:12px;color:#6b7280;margin:4px 0 2px">Måste fyllas i, så att den som bjöd in dig ser vilken enhet det är.</div>'+
       '<input id="inbP1" type="password" name="new-password" autocomplete="new-password" placeholder="Nytt lösenord" style="'+inp+'">'+
       '<input id="inbP2" type="password" autocomplete="new-password" placeholder="Samma lösenord en gång till" style="'+inp+'">'+
       '<button type="submit" id="inbB" style="margin-top:10px">Spara och logga in</button></form>'+
       '<div id="inbM" style="font-size:14px;font-weight:600;margin-top:10px;min-height:20px"></div><div style="font-size:12px;color:#6b7280;margin-top:6px">Den här enheten blir godkänd för Kaliber. Lösenordet sparas krypterat och ingen annan kan se det.</div>';
     $('f').parentNode.insertBefore(box,$('f'));$('card').style.visibility='visible';
     $('inbF').addEventListener('submit',function(ev){
-      ev.preventDefault();var p1=$('inbP1').value,p2=$('inbP2').value,b=$('inbB');
+      ev.preventDefault();var p1=$('inbP1').value,p2=$('inbP2').value,b=$('inbB'),dn=($('inbN').value||'').replace(/\s+/g,' ').trim();
+      if(!dn){$('inbM').textContent='Skriv vad enheten heter först.';try{$('inbN').focus();}catch(e3){}return;}
       if(p1.length<min){$('inbM').textContent='Lösenordet ska ha minst '+min+' tecken.';return;}
       if(p1!==p2){$('inbM').textContent='Lösenorden är inte lika. Skriv dem igen.';return;}
       b.disabled=true;b.textContent='Sparar…';$('inbM').textContent='';
-      post({rpc:'inbjudan_spara',base:BASE,kod:kod,pw:p1,dev:devId(),devl:devNamn()}).then(function(r2){
+      post({rpc:'inbjudan_spara',base:BASE,kod:kod,pw:p1,dev:devId(),devl:devNamn(),devn:dn}).then(function(r2){
         if(!r2||!r2.ok){b.disabled=false;b.textContent='Spara och logga in';$('inbM').textContent=(r2&&r2.error)||'Något gick fel, försök igen.';return;}
         b.textContent='Loggar in…';
         return login({user:r2.namn,pw:p1,choose:true}).then(function(r3){
@@ -130,7 +135,7 @@ function inbjudan(kod){
         });
       }).catch(function(){b.disabled=false;b.textContent='Spara och logga in';$('inbM').textContent='Kunde inte nå Kaliber. Kontrollera nätverket och försök igen.';});
     });
-    try{$('inbP1').focus();}catch(e2){}
+    try{$('inbN').focus();}catch(e2){}
   }).catch(function(){fram('Kunde inte nå Kaliber. Kontrollera nätverket och öppna länken i mejlet igen.');});
 }
 function fail(msg){$('b').disabled=false;$('b').textContent='Logga in';$('msg').textContent=msg;$('card').style.visibility='visible';}
