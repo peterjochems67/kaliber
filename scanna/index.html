@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="sv"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scanna till lista</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Scanna">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="apple-touch-icon" href="../apple-touch-icon.png"><link rel="icon" href="../icon-192.png">
+<!-- Scanna till lista (Peter 2027-01-02, skiss 50). Allt ligger i den här plattans lagring, inget skickas någonstans. Filen läses in i Kaliber: Lager › Inventering › Läs in scannad lista. -->
+<style>
+:root{--bg:#f6f4f0;--k:#fff;--t:#1f2430;--m:#5b6272;--l:#d9d5cc;--b:#1d6fb8}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--k:#1e222b;--t:#f1f2f5;--m:#b3b9c6;--l:#363c49;--b:#4d9be0}}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{background:var(--bg);color:var(--t);font:18px/1.45 system-ui,-apple-system,sans-serif;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
+main{max-width:720px;margin:auto;background:var(--k);border:1px solid var(--l);border-radius:16px;padding:20px}
+h1{font-size:24px;margin:0}.r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}.m{color:var(--m);font-size:16px}
+input{width:100%;font-size:22px;padding:18px;margin:14px 0;border:3px solid var(--b);border-radius:12px;background:var(--k);color:var(--t)}
+#n{font-size:44px;font-weight:700;line-height:1.1}button{border:0;border-radius:12px;color:#fff;font:700 18px system-ui,sans-serif;min-height:58px;padding:12px 18px;cursor:pointer}button:disabled{opacity:.45}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}#msg{min-height:1.5em;margin:10px 0 0;font-weight:600}
+ol{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--l);padding:11px 2px;font-variant-numeric:tabular-nums}li b{overflow-wrap:anywhere}li:first-child b{font-size:22px}
+</style></head><body><main>
+<div class="r"><h1>Scanna till lista</h1><span class="m">Nordstan</span></div>
+<input id="kod" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="Streckkod" placeholder="Tryck här, sedan är det klart att scanna">
+<div class="r"><span id="n">0 st</span><span class="m" id="sp"></span></div>
+<div id="msg" aria-live="polite"></div>
+<div class="k"><button id="angra" style="background:#b3261e">Ångra senaste</button><button id="spara" style="background:#2e7d3a">Spara i Drive</button></div>
+<div id="nyrad" hidden><button id="ny" style="background:#55607a;width:100%;margin:0 0 14px">Börja en ny lista</button></div>
+<ol id="l"></ol><p class="m" id="fler" style="margin:10px 0 0"></p>
+</main><script>
+(function(){
+  var LS="kaliber_scanna_1",$=function(i){return document.getElementById(i);},inp=$("kod"),fraga=false;
+  function nyttId(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",s="",r=new Uint8Array(8);crypto.getRandomValues(r);for(var i=0;i<8;i++)s+=a[r[i]%32];return s;}
+  function tom(enter){return {id:nyttId(),nr:0,r:[],sparad:0,sparadNr:0,enter:!!enter};}
+  var S=null,trasig=false;try{S=JSON.parse(localStorage.getItem(LS));}catch(e){trasig=!!(function(){try{return localStorage.getItem(LS);}catch(x){return null;}})();}
+  if(!S||!S.id||!Array.isArray(S.r))S=tom();
+  function spara(){try{localStorage.setItem(LS,JSON.stringify(S));return true;}catch(e){sag("Plattan kan inte spara listan. Tryck Spara i Drive nu, innan du scannar mer.");return false;}}
+  function sag(t){$("msg").textContent=t||"";}
+  function p(n){return ("0"+n).slice(-2);}
+  function dag(s){var d=new Date(s*1000);return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
+  function tid(s){var d=new Date(s*1000);return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());}
+  function kort(s){return new Date(s*1000).toLocaleDateString("sv-SE",{day:"numeric",month:"short"}).replace(".","")+" "+tid(s);}
+  function rita(){
+    var n=S.r.length,l=$("l");$("n").textContent=n+" st";$("sp").textContent=n?(S.sparadNr===S.nr&&S.sparad?"sparad som fil "+tid(S.sparad).slice(0,5):"sparat på plattan"):"";
+    l.textContent="";S.r.slice(-30).reverse().forEach(function(x){var li=document.createElement("li"),b=document.createElement("b"),s=document.createElement("span");b.textContent=x[1];s.textContent=kort(x[2]);s.className="m";li.appendChild(b);li.appendChild(s);l.appendChild(li);});
+    $("fler").textContent=n>30?"De 30 senaste visas. Alla "+n+" är med i filen.":"";
+    $("angra").disabled=$("spara").disabled=!n;$("nyrad").hidden=!(n&&S.sparad&&S.sparadNr===S.nr);$("ny").textContent=fraga?"Ja, töm listan. Filen är sparad":"Börja en ny lista";
+  }
+  function lagg(k){k=String(k||"").replace(/[\s;,"]/g,"");inp.value="";t0=0;if(!k)return;fraga=false;S.nr++;S.r.push([S.nr,k.slice(0,60),Math.floor(Date.now()/1000)]);if(spara())sag("");rita();}
+  /* Scannern skriver som ett tangentbord. De flesta avslutar med Enter. Har den aldrig skickat Enter tas koden när det varit tyst i 0,7 sekunder, men bara om den skrevs för snabbt för att vara för hand. */
+  var t0=0,tim=0;
+  function kolla(){clearTimeout(tim);if(S.enter||!inp.value)return;var len=inp.value.length,snabb=(Date.now()-t0)/len<45;if(len>=5&&snabb)tim=setTimeout(function(){lagg(inp.value);},700);}
+  inp.addEventListener("input",function(){if(!t0||inp.value.length<2)t0=Date.now();kolla();});
+  document.addEventListener("keydown",function(e){
+    if(e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==="Enter"||e.key==="Tab"){var v=inp.value;if(v){e.preventDefault();clearTimeout(tim);if(v.length>=5&&(Date.now()-t0)/v.length<45)S.enter=true;lagg(v);inp.focus();}else if(document.activeElement===inp)e.preventDefault();return;}
+    if(document.activeElement!==inp&&e.key.length===1){e.preventDefault();if(!inp.value)t0=Date.now();inp.value+=e.key;inp.focus();kolla();}
+  });
+  document.addEventListener("click",function(e){if(!e.target.closest("button"))inp.focus();});
+  inp.addEventListener("focus",function(){inp.placeholder="Klar att scanna";});inp.addEventListener("blur",function(){inp.placeholder="Tryck här, sedan är det klart att scanna";});
+  $("angra").onclick=function(){var x=S.r.pop();if(!x)return;S.nr++;spara();sag("Borttagen: "+x[1]);rita();inp.focus();};
+  $("ny").onclick=function(){if(!fraga){fraga=true;rita();return;}fraga=false;S=tom(S.enter);spara();sag("Ny lista.");rita();inp.focus();};
+  function text(){return "\uFEFFKaliber scanning;"+S.id+"\r\nNr;Kod;Datum;Tid;Sekunder\r\n"+S.r.map(function(x){return [x[0],x[1],dag(x[2]),tid(x[2]),x[2]].join(";");}).join("\r\n")+"\r\n";}
+  $("spara").onclick=function(){
+    var nu=Math.floor(Date.now()/1000),namn="Scannat "+dag(nu)+" "+tid(nu).slice(0,5).replace(":",".")+" "+S.id.slice(0,4)+".csv",nr=S.nr,f=null;
+    function klar(){S.sparad=nu;S.sparadNr=nr;spara();sag("Filen heter "+namn+". Läs in den i Kaliber.");rita();}
+    try{f=new File([text()],namn,{type:"text/csv"});}catch(e){}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).then(klar,function(e){sag(e&&e.name==="AbortError"?"Filen sparades inte. Listan ligger kvar.":"Det gick inte att spara filen. Listan ligger kvar.");});return;}
+    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text()],{type:"text/csv"}));a.download=namn;document.body.appendChild(a);a.click();a.remove();klar();
+  };
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+  rita();if(trasig)sag("Den gamla listan gick inte att läsa. Säg till Claude innan du scannar.");else spara();inp.focus();
+})();
+</script></body></html>
